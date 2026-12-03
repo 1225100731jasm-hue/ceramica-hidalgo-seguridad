@@ -1,0 +1,268 @@
+! =====================================================================
+!  R1-GATEWAY  (Cisco 2911)  -  Cerámica Hidalgo
+!  Router-on-a-stick con 7 VLAN, ACL por zona, NAT, DHCP y SSH.
+!  Pegar en: Router > CLI > enable > configure terminal
+!  IMPORTANTE: sustituye los valores <CAMBIAR_...> por secretos propios.
+!  (Regla del proyecto: ningún archivo entregado lleva contraseñas reales.)
+! =====================================================================
+enable
+configure terminal
+hostname R1-GATEWAY
+no ip domain-lookup
+ip domain-name ceramicahidalgo.local
+service password-encryption
+security passwords min-length 12
+enable secret <CAMBIAR_SECRETO_ENABLE>
+username admin_ti privilege 15 secret <CAMBIAR_SECRETO_ADMIN>
+banner motd #Acceso exclusivo para personal autorizado de Ceramica Hidalgo. Toda actividad se registra.#
+! Bloquea el acceso de gestión 120 s tras 3 intentos fallidos en 60 s
+login block-for 120 attempts 3 within 60
+!
+! ---------------- SSH v2 (sin Telnet)
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+! ---------------- WAN (Internet)
+interface GigabitEthernet0/0
+ description WAN-ISP
+ ip address 200.10.10.2 255.255.255.252
+ ip nat outside
+ no cdp enable
+ no shutdown
+exit
+!
+interface GigabitEthernet0/1
+ description TRUNK-a-SW-OFICINA
+ no ip address
+ no shutdown
+exit
+!
+! ---------------- Subinterfaces (una por VLAN)
+interface GigabitEthernet0/1.10
+ description VLAN10-OFICINA
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+exit
+interface GigabitEthernet0/1.20
+ description VLAN20-SERVIDORES (NAS, SIEM)
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip nat inside
+exit
+interface GigabitEthernet0/1.30
+ description VLAN30-VISITANTES
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip nat inside
+exit
+interface GigabitEthernet0/1.40
+ description VLAN40-WIFI-PERSONAL
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0
+ ip nat inside
+exit
+interface GigabitEthernet0/1.50
+ description VLAN50-SUPERVISION-HORNOS (DMZ industrial)
+ encapsulation dot1Q 50
+ ip address 192.168.50.1 255.255.255.0
+ ip nat inside
+exit
+interface GigabitEthernet0/1.60
+ description VLAN60-PLC-HORNOS (sin Internet)
+ encapsulation dot1Q 60
+ ip address 192.168.60.1 255.255.255.0
+exit
+interface GigabitEthernet0/1.99
+ description VLAN99-GESTION
+ encapsulation dot1Q 99
+ ip address 192.168.99.1 255.255.255.0
+exit
+!
+! ---------------- DHCP (solo oficina, visitantes y Wi-Fi personal)
+ip dhcp excluded-address 192.168.10.1 192.168.10.49
+ip dhcp excluded-address 192.168.30.1 192.168.30.9
+ip dhcp excluded-address 192.168.40.1 192.168.40.9
+ip dhcp pool OFICINA
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+exit
+ip dhcp pool VISITANTES
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+exit
+ip dhcp pool WIFI-PERSONAL
+ network 192.168.40.0 255.255.255.0
+ default-router 192.168.40.1
+ dns-server 8.8.8.8
+exit
+!
+! ---------------- NAT (PAT). Los PLC (VLAN 60) y gestión (99) NO salen a Internet.
+ip access-list standard NAT_INTERNO
+ permit 192.168.10.0 0.0.0.255
+ permit 192.168.20.0 0.0.0.255
+ permit 192.168.30.0 0.0.0.255
+ permit 192.168.40.0 0.0.0.255
+ permit 192.168.50.0 0.0.0.255
+exit
+ip nat inside source list NAT_INTERNO interface GigabitEthernet0/0 overload
+! Se ELIMINA la redirección de puertos al NAS (hallazgo del caso).
+! Los vendedores entran por VPN con 2FA, nunca por un puerto abierto.
+! no ip nat inside source static tcp 192.168.20.10 443 interface GigabitEthernet0/0 443
+ip route 0.0.0.0 0.0.0.0 200.10.10.1
+!
+! =====================================================================
+!  ACL POR ZONA (extendidas, nombradas, aplicadas de ENTRADA en cada VLAN)
+!  Principio: denegar por defecto y permitir solo los flujos necesarios.
+! =====================================================================
+ip access-list extended ACL_OFICINA_IN
+ remark DHCP y ping al gateway
+ permit udp any any eq bootps
+ permit icmp 192.168.10.0 0.0.0.255 host 192.168.10.1 echo
+ remark Oficina a NAS: SMB 445 y HTTPS 443
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq 445
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.20.10 eq 443
+ permit icmp 192.168.10.0 0.0.0.255 host 192.168.20.10 echo
+ remark Jefe de produccion a HMI web de supervision (solo lectura)
+ permit tcp host 192.168.10.20 host 192.168.50.10 eq 443
+ permit icmp host 192.168.10.20 host 192.168.50.10 echo
+ remark PC de TI a gestion por SSH y a consola del SIEM
+ permit tcp host 192.168.10.2 192.168.99.0 0.0.0.255 eq 22
+ permit icmp host 192.168.10.2 192.168.99.0 0.0.0.255 echo
+ permit tcp host 192.168.10.2 host 192.168.20.20 eq 443
+ remark Todo lo demas interno queda denegado (incluye PLC y visitantes)
+ deny ip 192.168.10.0 0.0.0.255 192.168.0.0 0.0.255.255
+ remark Internet: ERP, tienda en linea, correo
+ permit ip 192.168.10.0 0.0.0.255 any
+exit
+!
+ip access-list extended ACL_SERVIDORES_IN
+ permit icmp 192.168.20.0 0.0.0.255 host 192.168.20.1 echo
+ remark Respuestas del NAS a oficina y a supervision
+ permit tcp host 192.168.20.10 eq 445 192.168.10.0 0.0.0.255 established
+ permit tcp host 192.168.20.10 eq 443 192.168.10.0 0.0.0.255 established
+ permit tcp host 192.168.20.10 eq 445 host 192.168.50.10 established
+ permit icmp host 192.168.20.10 192.168.10.0 0.0.0.255 echo-reply
+ permit icmp host 192.168.20.10 host 192.168.50.10 echo-reply
+ remark Respuestas del SIEM a TI y al agente de supervision
+ permit tcp host 192.168.20.20 eq 443 host 192.168.10.2 established
+ permit tcp host 192.168.20.20 eq 1514 host 192.168.50.10 established
+ remark Los servidores nunca inician conexiones hacia otras VLAN
+ deny ip 192.168.20.0 0.0.0.255 192.168.0.0 0.0.255.255
+ remark NAS a nube de respaldos inmutables (HTTPS) y DNS
+ permit tcp 192.168.20.0 0.0.0.255 any eq 443
+ permit udp 192.168.20.0 0.0.0.255 any eq domain
+ deny ip any any
+exit
+!
+ip access-list extended ACL_VISITANTES_IN
+ permit udp any any eq bootps
+ permit icmp 192.168.30.0 0.0.0.255 host 192.168.30.1 echo
+ remark Aislamiento total de la red interna
+ deny ip 192.168.30.0 0.0.0.255 192.168.0.0 0.0.255.255
+ remark Solo navegacion web y DNS
+ permit udp 192.168.30.0 0.0.0.255 any eq domain
+ permit tcp 192.168.30.0 0.0.0.255 any eq www
+ permit tcp 192.168.30.0 0.0.0.255 any eq 443
+ permit icmp 192.168.30.0 0.0.0.255 any echo
+ deny ip any any
+exit
+!
+ip access-list extended ACL_PERSONAL_IN
+ permit udp any any eq bootps
+ permit icmp 192.168.40.0 0.0.0.255 host 192.168.40.1 echo
+ deny ip 192.168.40.0 0.0.0.255 192.168.0.0 0.0.255.255
+ permit udp 192.168.40.0 0.0.0.255 any eq domain
+ permit tcp 192.168.40.0 0.0.0.255 any eq www
+ permit tcp 192.168.40.0 0.0.0.255 any eq 443
+ permit icmp 192.168.40.0 0.0.0.255 any echo
+ deny ip any any
+exit
+!
+ip access-list extended ACL_SUPERVISION_IN
+ permit icmp host 192.168.50.10 host 192.168.50.1 echo
+ remark Supervision a PLC: Modbus/TCP 502 y ping de diagnostico
+ permit tcp host 192.168.50.10 192.168.60.0 0.0.0.255 eq 502
+ permit icmp host 192.168.50.10 192.168.60.0 0.0.0.255 echo
+ remark Copia de curvas de coccion al NAS
+ permit tcp host 192.168.50.10 host 192.168.20.10 eq 445
+ permit icmp host 192.168.50.10 host 192.168.20.10 echo
+ remark Envio de eventos al SIEM
+ permit udp host 192.168.50.10 host 192.168.20.20 eq 514
+ permit tcp host 192.168.50.10 host 192.168.20.20 eq 1514
+ remark Respuestas de la HMI al jefe de produccion
+ permit tcp host 192.168.50.10 eq 443 host 192.168.10.20 established
+ permit icmp host 192.168.50.10 host 192.168.10.20 echo-reply
+ remark Soporte del fabricante: SOLO salida HTTPS a su broker de acceso
+ permit tcp host 192.168.50.10 host 8.8.8.50 eq 443
+ permit udp host 192.168.50.10 host 8.8.8.8 eq domain
+ deny ip any any
+exit
+!
+ip access-list extended ACL_PLC_IN
+ remark Los PLC solo responden a la PC de supervision. Nunca inician.
+ permit tcp 192.168.60.0 0.0.0.255 eq 502 host 192.168.50.10 established
+ permit icmp 192.168.60.0 0.0.0.255 host 192.168.50.10 echo-reply
+ deny ip any any
+exit
+!
+ip access-list extended ACL_GESTION_IN
+ permit tcp 192.168.99.0 0.0.0.255 eq 22 host 192.168.10.2 established
+ permit icmp 192.168.99.0 0.0.0.255 host 192.168.10.2 echo-reply
+ permit udp 192.168.99.0 0.0.0.255 host 192.168.20.20 eq 514
+ deny ip any any
+exit
+!
+ip access-list extended ACL_INTERNET_IN
+ remark Desde Internet solo entran respuestas a conexiones iniciadas desde dentro
+ permit tcp any host 200.10.10.2 established
+ permit udp any eq domain host 200.10.10.2
+ permit icmp any host 200.10.10.2 echo-reply
+ deny ip any any
+exit
+!
+ip access-list standard ACL_VTY
+ remark Solo la PC de TI administra el router
+ permit host 192.168.10.2
+exit
+!
+! ---------------- Aplicar ACL
+interface GigabitEthernet0/1.10
+ ip access-group ACL_OFICINA_IN in
+interface GigabitEthernet0/1.20
+ ip access-group ACL_SERVIDORES_IN in
+interface GigabitEthernet0/1.30
+ ip access-group ACL_VISITANTES_IN in
+interface GigabitEthernet0/1.40
+ ip access-group ACL_PERSONAL_IN in
+interface GigabitEthernet0/1.50
+ ip access-group ACL_SUPERVISION_IN in
+interface GigabitEthernet0/1.60
+ ip access-group ACL_PLC_IN in
+interface GigabitEthernet0/1.99
+ ip access-group ACL_GESTION_IN in
+interface GigabitEthernet0/0
+ ip access-group ACL_INTERNET_IN in
+exit
+!
+! ---------------- Gestión y bitácora
+no ip http server
+logging host 192.168.20.20
+logging trap warnings
+line console 0
+ login local
+ exec-timeout 5 0
+ logging synchronous
+line vty 0 4
+ login local
+ transport input ssh
+ access-class ACL_VTY in
+ exec-timeout 5 0
+line vty 5 15
+ transport input none
+end
+write memory

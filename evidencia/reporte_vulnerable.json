@@ -1,0 +1,162 @@
+[
+  {
+    "categoria": "A. Inyección SQL",
+    "ataque": "UNION en búsqueda -> robar hashes",
+    "payload": "x' UNION SELECT usuario, password_hash, rol FROM usuarios--",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Se filtraron usuarios y hashes de contraseña"
+  },
+  {
+    "categoria": "A. Inyección SQL",
+    "ataque": "OR 1=1 en precios -> todas las listas",
+    "payload": "1 OR 1=1",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Se obtuvieron precios de 2 distribuidores"
+  },
+  {
+    "categoria": "A. Inyección SQL",
+    "ataque": "Comentario SQL en usuario de login",
+    "payload": "admin_ti' --",
+    "http": 401,
+    "resultado": "BLOQUEADO",
+    "detalle": "Contraseña incorrecta"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "Cantidad negativa",
+    "payload": "{'sku': 'TAL-001', 'cantidad': -50}",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "Cantidad como texto",
+    "payload": "{'sku': 'TAL-001', 'cantidad': 'abc'}",
+    "http": 500,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "Cantidad absurda (10^12)",
+    "payload": "{'sku': 'TAL-001', 'cantidad': 1000000000000}",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "Precio manipulado (campo extra)",
+    "payload": "{'sku': 'TAL-001', 'cantidad': 100, 'precio': 0.01}",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "XSS en comentario",
+    "payload": "{'sku': 'TAL-001', 'cantidad': 1, 'comentario': '<script>alert(1)</script>'}",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "SQL en SKU",
+    "payload": "{'sku': \"TAL-001'; DROP TABLE pedidos;--\", 'cantidad': 1}",
+    "http": 500,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado o provocó error interno (sin validación)"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "JSON mal formado",
+    "payload": "{sku: TAL-001, cantidad:",
+    "http": 400,
+    "resultado": "BLOQUEADO",
+    "detalle": "Rechazado"
+  },
+  {
+    "categoria": "C. Datos malformados",
+    "ataque": "Cuerpo de 100 KB",
+    "payload": "comentario de 100,000 caracteres",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado"
+  },
+  {
+    "categoria": "D. Tokens",
+    "ataque": "Petición sin token",
+    "payload": "(sin Authorization)",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Datos entregados sin autenticación"
+  },
+  {
+    "categoria": "D. Tokens",
+    "ataque": "Token alg=none (sin firma)",
+    "payload": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0....",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado"
+  },
+  {
+    "categoria": "D. Tokens",
+    "ataque": "Token firmado con clave del atacante",
+    "payload": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ...",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado"
+  },
+  {
+    "categoria": "E. Replay",
+    "ataque": "Reenvío del mismo pedido (mismo X-Request-Id)",
+    "payload": "X-Request-Id=e502387b...",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Se crearon 2 pedidos idénticos"
+  },
+  {
+    "categoria": "E. Replay",
+    "ataque": "Pedido capturado hace 1 hora",
+    "payload": "X-Timestamp = ahora - 3600",
+    "http": 201,
+    "resultado": "VULNERABLE",
+    "detalle": "Aceptado"
+  },
+  {
+    "categoria": "F. Acceso ajeno (IDOR)",
+    "ataque": "Monterrey pide precios de Texas",
+    "payload": "distribuidor_id=1",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Vio la lista de precios de otro cliente"
+  },
+  {
+    "categoria": "G. Fraude de cuenta",
+    "ataque": "Cambio de CLABE con dígito de control falso",
+    "payload": "012180001234567890",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "La CLABE se cambió al instante"
+  },
+  {
+    "categoria": "B. Fuerza bruta",
+    "ataque": "Diccionario de 30 contraseñas a dist_texas",
+    "payload": "diccionario.txt",
+    "http": 200,
+    "resultado": "VULNERABLE",
+    "detalle": "Contraseña descubierta en el intento 18 (do*********)"
+  },
+  {
+    "categoria": "B. Fuerza bruta",
+    "ataque": "Enumeración de usuarios por mensaje",
+    "payload": "usuario_inexistente vs dist_monterrey",
+    "http": 401,
+    "resultado": "VULNERABLE",
+    "detalle": "'El usuario no existe' vs 'Contraseña incorrecta'"
+  }
+]

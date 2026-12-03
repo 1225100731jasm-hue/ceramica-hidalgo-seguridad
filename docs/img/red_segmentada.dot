@@ -1,0 +1,41 @@
+digraph G {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, bgcolor="white", nodesep=0.35, ranksep=0.55, pad=0.3, label="Cerámica Hidalgo — Red segmentada (topología en Packet Tracer)", labelloc=t, fontsize=18];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff", color="#555555"];
+  edge [color="#666666", fontname="Helvetica", fontsize=9, arrowhead=none];
+
+  subgraph cluster_inet { label="INTERNET / NUBE (simulada)"; style="rounded,filled"; fillcolor="#eef3fb"; color="#7b9acc";
+    ISP [label="ISP\n200.10.10.1", fillcolor="#dde7f7"];
+    SRVI [label="SRV-INTERNET 8.8.8.8\nERP · tienda · respaldos"];
+    FAB [label="SRV-FABRICANTE 8.8.8.50\nbroker de soporte (HTTPS)"];
+  }
+  R1 [label="R1-GATEWAY (2911)\nNAT · DHCP · SSH\nACL de entrada por VLAN\nACL_INTERNET_IN", fillcolor="#fde8cf", color="#c9822b", penwidth=2];
+  SWO [label="SW-OFICINA (2960)\nport-security · DHCP snooping\nBPDU guard · nativa 999", fillcolor="#f2f2f2"];
+  SWP [label="SW-PLANTA (2960)\nswitch físico separado\n1 MAC fija por puerto", fillcolor="#f2f2f2"];
+
+  subgraph cluster_10 { label="VLAN 10 OFICINA 192.168.10.0/24"; style="rounded,filled"; fillcolor="#e9f6ec"; color="#5a9e6f";
+    PCTI [label="PC-TI .2"]; JEFE [label="PC-JEFE-PROD .20"]; PCS [label="12 PCs (DHCP)"]; }
+  subgraph cluster_20 { label="VLAN 20 SERVIDORES 192.168.20.0/24"; style="rounded,filled"; fillcolor="#e9f6ec"; color="#5a9e6f";
+    NAS [label="NAS .10"]; SIEM [label="SIEM Wazuh .20"]; }
+  subgraph cluster_30 { label="VLAN 30 VISITANTES"; style="rounded,filled"; fillcolor="#fbeaea"; color="#c25b5b";
+    VIS [label="AP Invitados\nsolo Internet"]; }
+  subgraph cluster_40 { label="VLAN 40 WIFI PERSONAL"; style="rounded,filled"; fillcolor="#fbeaea"; color="#c25b5b";
+    PER [label="AP Personal\nsolo Internet"]; }
+  subgraph cluster_99 { label="VLAN 99 GESTIÓN"; style="rounded,filled"; fillcolor="#f3eefb"; color="#8a6bbd";
+    GES [label="SW-OFICINA .2\nSW-PLANTA .3"]; }
+  subgraph cluster_ot { label="ZONA INDUSTRIAL (OT)"; style="rounded,filled"; fillcolor="#fff7d6"; color="#c9a227"; penwidth=2;
+    subgraph cluster_50 { label="VLAN 50 SUPERVISIÓN (DMZ industrial)"; style="rounded,filled"; fillcolor="#fff0b3";
+      SUP [label="PC-SUPERVISIÓN .10\nHMI · curvas de cocción"]; }
+    subgraph cluster_60 { label="VLAN 60 PLC HORNOS — sin Internet"; style="rounded,filled"; fillcolor="#ffe38a";
+      P1 [label="PLC-1 .11"]; P2 [label="PLC-2 .12"]; P3 [label="PLC-3 .13"]; }
+  }
+  ISP -> SRVI; ISP -> FAB;
+  R1 -> ISP [label=" G0/0 WAN"];
+  R1 -> SWO [label=" G0/1 troncal\n10,20,30,40,50,60,99", penwidth=2];
+  SWO -> SWP [label=" troncal 50,60,99", penwidth=2];
+  SWO -> PCTI; SWO -> JEFE; SWO -> PCS; SWO -> NAS; SWO -> SIEM; SWO -> VIS; SWO -> PER; SWO -> GES [style=dotted];
+  SWP -> SUP; SWP -> P1; SWP -> P2; SWP -> P3;
+  edge [constraint=false, style=dashed, arrowhead=normal, fontcolor="#1d6b34", color="#2e8b57"];
+  SUP -> P1 [label="Modbus 502"];
+  JEFE -> SUP [label="HTTPS (solo lectura)"];
+  SUP -> FAB [label="HTTPS saliente\n(único canal soporte)", color="#c9822b", fontcolor="#8a5212"];
+}

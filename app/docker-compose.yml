@@ -1,0 +1,22 @@
+# Despliegue de laboratorio del portal en contenedor.
+# En producción va detrás de un proxy con TLS (Caddy/NGINX) y un WAF.
+services:
+  portal:
+    build: .
+    env_file: .env            # el .env NO está dentro de la imagen
+    environment:
+      DB_PATH: /srv/datos/portal_seguro.db
+      LOG_PATH: /srv/logs/seguridad.log
+    ports:
+      - "127.0.0.1:8000:8000" # solo localhost; el proxy TLS publica el 443
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - datos:/srv/datos
+      - logs:/srv/logs
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+volumes:
+  datos:
+  logs:

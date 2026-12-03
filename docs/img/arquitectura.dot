@@ -1,0 +1,39 @@
+digraph A {
+  graph [rankdir=LR, fontname="Helvetica", bgcolor="white", nodesep=0.3, ranksep=0.8, pad=0.3, label="Cerámica Hidalgo — Arquitectura propuesta: qué queda en sitio, qué va a la nube y cómo se conectan", labelloc=t, fontsize=17, compound=true];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="white", color="#555555"];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  subgraph cluster_ext { label="USUARIOS EXTERNOS"; style="rounded,filled"; fillcolor="#f4f4f4"; color="#999999";
+    VEN [label="6 vendedores\nlaptop cifrada + EDR\nVPN WireGuard + 2FA"];
+    DIST [label="Distribuidores\n(MX y EE. UU.)\ncuenta individual"];
+    FABR [label="Fabricante de hornos\nsoporte remoto"];
+  }
+  subgraph cluster_cloud { label="NUBE (SaaS / contenedor gestionado)"; style="rounded,filled"; fillcolor="#eef3fb"; color="#7b9acc";
+    IDP [label="Identidad central (IdP)\nM365 Business Premium o Google Workspace\ncuentas individuales · 2FA obligatorio\nacceso condicional", fillcolor="#dde7f7", penwidth=2];
+    ERP [label="ERP en la nube (SaaS)\nroles: gerente / contador / diseño\nSSO + 2FA"];
+    TIENDA [label="Tienda en línea (SaaS)\npagos tokenizados por la pasarela\nPCI a cargo del proveedor"];
+    PORTAL [label="Portal de distribuidores\nAPI segura en CONTENEDOR\nTLS · WAF · precios por cliente"];
+    BKP [label="Respaldo en nube con\nINMUTABILIDAD (object lock 30 días)\ncuenta separada + 2FA"];
+    BROKER [label="Broker de acceso remoto\n(ZTNA / VPN con 2FA)\nsesiones aprobadas y grabadas"];
+    CORREO [label="Correo corporativo\nSPF · DKIM · DMARC\nfiltro antiphishing"];
+  }
+  subgraph cluster_site { label="EN SITIO — Dolores Hidalgo"; style="rounded,filled"; fillcolor="#fff9e6"; color="#c9a227";
+    FW [label="Router / firewall UTM\nzonas + ACL + VPN", fillcolor="#fde8cf", color="#c9822b", penwidth=2];
+    OFI [label="Oficina (VLAN 10)\n12 PCs gestionadas"];
+    SRV [label="Servidores (VLAN 20)\nNAS cifrado · SIEM Wazuh"];
+    WIFI [label="Wi-Fi visitantes / personal\n(VLAN 30 / 40) solo Internet"];
+    SUP [label="Supervisión hornos (VLAN 50)\nHMI · registro de curvas"];
+    PLC [label="3 PLC (VLAN 60)\nsin Internet\ncredenciales cambiadas", fillcolor="#ffe38a"];
+    USB [label="Disco USB fuera de línea\nrotación semanal\n(copia 3-2-1-1-0)", fillcolor="#f2f2f2"];
+  }
+  VEN -> FW [label="VPN 2FA → NAS"];
+  VEN -> IDP [label="SSO"];
+  DIST -> PORTAL [label="HTTPS + token"];
+  FABR -> BROKER [label="2FA + aprobación"];
+  BROKER -> SUP [label="túnel saliente\nsolo en ventana autorizada", color="#c9822b"];
+  IDP -> ERP; IDP -> TIENDA; IDP -> CORREO;
+  OFI -> FW; WIFI -> FW; SRV -> FW; SUP -> PLC [label="Modbus 502"]; SUP -> SRV [label="curvas"];
+  SRV -> BKP [label="respaldo cifrado diario"];
+  SRV -> USB [label="semanal"];
+  FW -> ERP [label="HTTPS"];
+}

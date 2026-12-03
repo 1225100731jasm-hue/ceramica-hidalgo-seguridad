@@ -1,0 +1,38 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: ceramica-hidalgo-seguridad
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 29 items
+
+pruebas/test_seguridad.py::test_no_arranca_sin_secreto PASSED            [  3%]
+pruebas/test_seguridad.py::test_no_arranca_con_secreto_debil PASSED      [  6%]
+pruebas/test_seguridad.py::test_login_correcto_entrega_token PASSED      [ 10%]
+pruebas/test_seguridad.py::test_mismo_mensaje_exista_o_no_el_usuario PASSED [ 13%]
+pruebas/test_seguridad.py::test_bloqueo_tras_5_fallos PASSED             [ 17%]
+pruebas/test_seguridad.py::test_admin_requiere_2fa PASSED                [ 20%]
+pruebas/test_seguridad.py::test_tokens_falsos_rechazados[none] PASSED    [ 24%]
+pruebas/test_seguridad.py::test_tokens_falsos_rechazados[otra_clave] PASSED [ 27%]
+pruebas/test_seguridad.py::test_tokens_falsos_rechazados[expirado] PASSED [ 31%]
+pruebas/test_seguridad.py::test_logout_revoca_token PASSED               [ 34%]
+pruebas/test_seguridad.py::test_inyeccion_sql_en_busqueda PASSED         [ 37%]
+pruebas/test_seguridad.py::test_busqueda_valida PASSED                   [ 41%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo0] PASSED      [ 44%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo1] PASSED      [ 48%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo2] PASSED      [ 51%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo3] PASSED      [ 55%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo4] PASSED      [ 58%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo5] PASSED      [ 62%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo6] PASSED      [ 65%]
+pruebas/test_seguridad.py::test_pedidos_malformados[cuerpo7] PASSED      [ 68%]
+pruebas/test_seguridad.py::test_cuerpo_gigante PASSED                    [ 72%]
+pruebas/test_seguridad.py::test_pedido_valido_usa_precio_de_bd PASSED    [ 75%]
+pruebas/test_seguridad.py::test_replay_bloqueado PASSED                  [ 79%]
+pruebas/test_seguridad.py::test_marca_de_tiempo_vieja PASSED             [ 82%]
+pruebas/test_seguridad.py::test_idor_precios_de_otro_distribuidor PASSED [ 86%]
+pruebas/test_seguridad.py::test_clabe_invalida_y_valida PASSED           [ 89%]
+pruebas/test_seguridad.py::test_distribuidor_no_puede_aprobar PASSED     [ 93%]
+pruebas/test_seguridad.py::test_bitacora_sin_inyeccion_de_lineas_ni_contrasenas PASSED [ 96%]
+pruebas/test_seguridad.py::test_cabeceras_de_seguridad PASSED            [100%]
+
+============================== 29 passed in 9.92s ==============================

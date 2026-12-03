@@ -1,0 +1,22 @@
+! =====================================================================
+!  ISP (Cisco 2911)  -  simula Internet / nube
+!  G0/0 hacia R1-GATEWAY | G0/1 hacia switch con dos servidores:
+!    SRV-INTERNET   8.8.8.8   (DNS + HTTP/HTTPS: simula ERP, tienda y nube de respaldos)
+!    SRV-FABRICANTE 8.8.8.50  (HTTPS: broker de soporte remoto del fabricante de hornos)
+! =====================================================================
+enable
+configure terminal
+hostname ISP
+no ip domain-lookup
+interface GigabitEthernet0/0
+ ip address 200.10.10.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 8.8.8.1 255.255.255.0
+ no shutdown
+end
+write memory
+!
+! Servidores (configurar en la pestaña Desktop > IP Configuration):
+!   SRV-INTERNET   IP 8.8.8.8   /24  GW 8.8.8.1   Services: DNS ON (registro www.erp-nube.com -> 8.8.8.8), HTTP y HTTPS ON
+!   SRV-FABRICANTE IP 8.8.8.50  /24  GW 8.8.8.1   Services: HTTPS ON, HTTP OFF

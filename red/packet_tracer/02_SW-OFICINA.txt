@@ -1,0 +1,141 @@
+! =====================================================================
+!  SW-OFICINA (Cisco 2960-24TT)
+!  Fa0/1-12 PCs oficina (VLAN 10) | Fa0/13 NAS, Fa0/14 SIEM (VLAN 20)
+!  Fa0/15 AP visitantes (VLAN 30) | Fa0/16 AP personal (VLAN 40)
+!  Fa0/17-24 sin uso -> VLAN 998 y apagados
+!  G0/1 troncal a R1 | G0/2 troncal a SW-PLANTA (solo VLAN 50, 60 y 99)
+! =====================================================================
+enable
+configure terminal
+hostname SW-OFICINA
+no ip domain-lookup
+ip domain-name ceramicahidalgo.local
+service password-encryption
+enable secret <CAMBIAR_SECRETO_ENABLE>
+username admin_ti privilege 15 secret <CAMBIAR_SECRETO_ADMIN>
+banner motd #Acceso exclusivo para personal autorizado. Actividad registrada.#
+!
+vlan 10
+ name OFICINA
+vlan 20
+ name SERVIDORES
+vlan 30
+ name VISITANTES
+vlan 40
+ name WIFI-PERSONAL
+vlan 50
+ name SUPERVISION
+vlan 60
+ name PLC-HORNOS
+vlan 99
+ name GESTION
+vlan 998
+ name PARKING-SIN-USO
+vlan 999
+ name NATIVA-SIN-USO
+exit
+!
+! ---------------- PCs de oficina: port-security (máx. 2 MAC, aprendizaje sticky)
+interface range FastEthernet0/1 - 12
+ switchport mode access
+ switchport access vlan 10
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+exit
+!
+! ---------------- Servidores (NAS y SIEM): 1 MAC por puerto
+interface range FastEthernet0/13 - 14
+ switchport mode access
+ switchport access vlan 20
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+exit
+!
+! ---------------- Puntos de acceso Wi-Fi
+interface FastEthernet0/15
+ description AP-VISITANTES (SSID CeramicaHidalgo-Invitados, WPA2/WPA3, aislamiento de clientes)
+ switchport mode access
+ switchport access vlan 30
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface FastEthernet0/16
+ description AP-PERSONAL (SSID CeramicaHidalgo-Personal, WPA2/WPA3)
+ switchport mode access
+ switchport access vlan 40
+ switchport nonegotiate
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+exit
+!
+! ---------------- Puertos sin uso: VLAN de estacionamiento y apagados
+interface range FastEthernet0/17 - 24
+ switchport mode access
+ switchport access vlan 998
+ shutdown
+exit
+!
+! ---------------- Troncales (VLAN nativa sin uso, sin DTP)
+interface GigabitEthernet0/1
+ description TRONCAL-a-R1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,40,50,60,99
+ switchport nonegotiate
+ no shutdown
+interface GigabitEthernet0/2
+ description TRONCAL-a-SW-PLANTA (solo VLAN de planta y gestion)
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 50,60,99
+ switchport nonegotiate
+ no shutdown
+exit
+!
+! ---------------- DHCP snooping: solo el router puede dar direcciones
+ip dhcp snooping
+ip dhcp snooping vlan 10,30,40
+no ip dhcp snooping information option
+interface GigabitEthernet0/1
+ ip dhcp snooping trust
+exit
+!
+! ---------------- Gestión por SSH en VLAN 99
+interface Vlan1
+ shutdown
+interface Vlan99
+ ip address 192.168.99.2 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 192.168.99.1
+crypto key generate rsa general-keys modulus 2048
+ip ssh version 2
+ip access-list standard ACL_VTY
+ permit host 192.168.10.2
+exit
+line console 0
+ login local
+ exec-timeout 5 0
+line vty 0 15
+ login local
+ transport input ssh
+ access-class ACL_VTY in
+ exec-timeout 5 0
+exit
+logging host 192.168.20.20
+end
+write memory

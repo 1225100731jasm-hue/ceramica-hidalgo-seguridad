@@ -1,0 +1,9 @@
+# Secretos y datos locales: NUNCA al repositorio
+.env
+app/.env
+app/datos/
+app/logs/
+*.db
+__pycache__/
+.pytest_cache/
+manifiesto.json
